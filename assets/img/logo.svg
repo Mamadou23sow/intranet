@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" role="img" aria-label="Logo Assemblée">
+  <title>Logo Assemblée</title>
+  <rect width="80" height="80" rx="12" fill="#0F7D18"/>
+  <g transform="translate(12,18)" fill="#fff">
+    <rect x="0" y="0" width="8" height="28" rx="2" />
+    <rect x="14" y="4" width="4" height="20" rx="1" />
+    <rect x="24" y="2" width="8" height="24" rx="2" />
+  </g>
+</svg>

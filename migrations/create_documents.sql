@@ -1,0 +1,14 @@
+-- Migration: create documents table
+CREATE TABLE IF NOT EXISTS documents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  titre VARCHAR(255) NOT NULL,
+  description TEXT DEFAULT NULL,
+  categorie VARCHAR(100) DEFAULT NULL,
+  fichier VARCHAR(255) NOT NULL,
+  original_filename VARCHAR(255) DEFAULT NULL,
+  mime_type VARCHAR(100) DEFAULT NULL,
+  taille INT DEFAULT 0,
+  uploaded_by INT DEFAULT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
