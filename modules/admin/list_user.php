@@ -20,8 +20,9 @@ $users = $sql->fetchAll(PDO::FETCH_ASSOC) ;
 <?php if (!empty($_GET['updated'])): ?>
     <div class="alert alert-success">Modifications enregistrées avec succès.</div>
 <?php endif; ?>
-
-
+<div class="d-flex justify-content-end mb-3">
+    <a href="add_user.php" class="btn btn-success">➕ Ajouter un utilisateur</a>
+</div>
 <table class="table table-bordered table-striped mt-3">
     <tr class="table-success">
         <th>ID</th>

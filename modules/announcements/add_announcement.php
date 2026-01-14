@@ -3,169 +3,173 @@ require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_admin();
 
-// IMPORTANT : NE PAS INCLURE HEADER AVANT LE TRAITEMENT
-$page_title = 'Nouvelle annonce';
-
+/* =========================
+   VARIABLES
+   ========================= */
 $userId = $_SESSION['user']['id'];
 $message = '';
 
-/* ========================================================================
-   TRAITEMENT DU FORMULAIRE
-   ======================================================================== */
+/* Récupérer les départements */
+$departments = $pdo->query("
+    SELECT id, nom 
+    FROM departments 
+    ORDER BY nom
+")->fetchAll(PDO::FETCH_ASSOC);
+
+/* =========================
+   TRAITEMENT FORMULAIRE
+   ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $title = trim($_POST['title']);
-    $content = trim($_POST['content']);
+    $title   = isset($_POST['title']) ? trim($_POST['title']) : '';
+    $content = isset($_POST['content']) ? trim($_POST['content']) : '';
     $published = isset($_POST['published']) ? 1 : 0;
 
-    if (empty($title)) {
-        $message = '<div class="alert alert-danger">Le titre est requis.</div>';
+    $department_id = isset($_POST['department_id']) && $_POST['department_id'] !== ''
+        ? (int) $_POST['department_id']
+        : null;
+
+    if ($title === '') {
+        $message = '<div class="alert alert-danger">Le titre est obligatoire.</div>';
     } else {
 
-        // Insérer l'annonce
-        $stmt = $pdo->prepare('INSERT INTO announcements (user_id, title, content, published) VALUES (?, ?, ?, ?)');
-        $stmt->execute([$userId, $title, $content, $published]);
+        /* INSERT ANNONCE */
+        $stmt = $pdo->prepare("
+            INSERT INTO announcements 
+            (user_id, title, content, published, department_id, created_at)
+            VALUES (?, ?, ?, ?, ?, NOW())
+        ");
+        $stmt->execute([
+            $userId,
+            $title,
+            $content,
+            $published,
+            $department_id
+        ]);
 
-        /* ==============================
-           ENVOI EMAIL SI PUBLIÉE
-        =============================== */
-        if ($published == 1) {
+        /* =========================
+           ENVOI EMAIL SI PUBLIÉ
+           ========================= */
+        if ($published) {
 
-            // Récupérer les emails
-            $mailStmt = $pdo->query("SELECT nom, email FROM users WHERE email IS NOT NULL AND email <> ''");
-            $users = $mailStmt->fetchAll(PDO::FETCH_ASSOC);
-            $failed = [];
-
-            // Charger la configuration SMTP
+            // Charger config mail
             $mailConfig = [];
             if (file_exists(__DIR__ . '/../../includes/mail_config.php')) {
                 $mailConfig = include __DIR__ . '/../../includes/mail_config.php';
             }
 
-            // Sujet + texte brut
-            $subject = 'Assemblee National, Nouvelle annonce : ' . $title;
-            $plain = "Nouvelle annonce sur l'intranet :\n\n" . strip_tags($content);
+            // Sélection des utilisateurs concernés
+            if ($department_id) {
+                $usersStmt = $pdo->prepare("
+                    SELECT nom, email 
+                    FROM users 
+                    WHERE email IS NOT NULL 
+                      AND email <> ''
+                      AND department_id = ?
+                ");
+                $usersStmt->execute([$department_id]);
+            } else {
+                // Tous les utilisateurs
+                $usersStmt = $pdo->query("
+                    SELECT nom, email 
+                    FROM users 
+                    WHERE email IS NOT NULL 
+                      AND email <> ''
+                ");
+            }
 
-            // Charger PHPMailer si présent
+            $users = $usersStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            // Charger PHPMailer
             $usePHPMailer = false;
             if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
                 require_once __DIR__ . '/../../vendor/autoload.php';
-                if (class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
-                    $usePHPMailer = true;
-                }
+                $usePHPMailer = class_exists('PHPMailer\\PHPMailer\\PHPMailer');
             }
 
-            // Charger template HTML
-            $author = $pdo->query("SELECT nom FROM users WHERE id = $userId")->fetchColumn();
-            $publishedAt = date('d/m/Y H:i');
-
-            if (file_exists(__DIR__ . '/../../includes/email_templates/announcement.php')) {
-                include_once __DIR__ . '/../../includes/email_templates/announcement.php';
-                $html = generate_announcement_email($title, $content, $author, $publishedAt);
-            } else {
-                $html = "<h2>" . htmlspecialchars($title) . "</h2><p>" . nl2br(htmlspecialchars($content)) . "</p>";
-            }
-
-            /* ==============================
-               ENVOI AVEC PHPMailer
-            =============================== */
-            if ($usePHPMailer) {
-                foreach ($users as $u) {
-
-                    $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+            foreach ($users as $u) {
+                if ($usePHPMailer) {
                     try {
-                        // Config SMTP
-                        if (!empty($mailConfig)) {
-                            $mail->isSMTP();
-                            $mail->Host = $mailConfig['host'];
-                            $mail->SMTPAuth = !empty($mailConfig['auth']);
-                            $mail->Username = $mailConfig['username'];
-                            $mail->Password = $mailConfig['password'];
-                            $mail->SMTPSecure = !empty($mailConfig['secure']) ? $mailConfig['secure'] : '';
-                            $mail->Port = !empty($mailConfig['port']) ? $mailConfig['port'] : 587;
-                            $mail->SMTPDebug = !empty($mailConfig['debug']) ? $mailConfig['debug'] : 0;
-                        }
+                        $mail = new PHPMailer\PHPMailer\PHPMailer(true);
+                        $mail->isSMTP();
+                        $mail->Host       = $mailConfig['host'];
+                        $mail->SMTPAuth   = true;
+                        $mail->Username   = $mailConfig['username'];
+                        $mail->Password   = $mailConfig['password'];
+                        $mail->SMTPSecure = $mailConfig['secure'];
+                        $mail->Port       = $mailConfig['port'];
 
-                        // Expéditeur
-                        $fromEmail = !empty($mailConfig['from_email']) ? $mailConfig['from_email'] : 'no-reply@intranet.local';
-                        $fromName  = !empty($mailConfig['from_name'])  ? $mailConfig['from_name']  : 'Intranet';
-                        $mail->setFrom($fromEmail, $fromName);
+                        $mail->setFrom(
+                            $mailConfig['from_email'],
+                            $mailConfig['from_name']
+                        );
 
-                        // Destinataire
                         $mail->addAddress($u['email'], $u['nom']);
-
-                        // Contenu
                         $mail->isHTML(true);
-                        $mail->Subject = $subject;
-                        $mail->Body = $html;
-                        $mail->AltBody = $plain;
+                        $mail->Subject = 'Nouvelle annonce - Intranet';
+                        $mail->Body = nl2br(htmlspecialchars($content));
 
                         $mail->send();
-
                     } catch (Exception $e) {
-                        $failed[] = $u['email'];
+                        // silencieux (log possible)
                     }
                 }
-
-            } else {
-                /* ==============================
-                   ENVOI VIA mail() en fallback
-                =============================== */
-                $siteFrom = !empty($mailConfig['from_email']) ? $mailConfig['from_email'] : 'no-reply@intranet.local';
-
-                $headers = "MIME-Version: 1.0\r\n";
-                $headers .= "Content-type: text/html; charset=UTF-8\r\n";
-                $headers .= "From: $siteFrom\r\n";
-
-                foreach ($users as $u) {
-                    $ok = @mail($u['email'], $subject, $html, $headers);
-                    if (!$ok) $failed[] = $u['email'];
-                }
-            }
-
-            // Enregistrer les échecs
-            if (!empty($failed)) {
-                if (!is_dir(__DIR__ . '/../../logs')) mkdir(__DIR__ . '/../../logs', 0777, true);
-                file_put_contents(
-                    __DIR__ . '/../../logs/announcements_mail.log',
-                    date('Y-m-d H:i:s') . " - send_announcement_failed: " . implode(',', $failed) . "\n",
-                    FILE_APPEND
-                );
             }
         }
 
-        // REDIRECTION SANS ERREUR DE HEADER
+        /* REDIRECTION PROPRE */
         header('Location: index.php?added=1');
         exit;
     }
 }
 
-/* ========================================================================
-   AFFICHAGE PAGE HTML (APRÈS TRAITEMENT)
-   ======================================================================== */
+/* =========================
+   AFFICHAGE HTML
+   ========================= */
+$page_title = 'Nouvelle annonce';
 include __DIR__ . '/../../includes/header.php';
 ?>
 
 <div class="container mt-4">
-    <h3>Nouvelle annonce</h3>
+    <h3>📢 Nouvelle annonce</h3>
+
     <?php echo $message; ?>
 
-    <form method="POST" class="card p-3 mt-3">
-        <label>Titre</label>
-        <input type="text" name="title" class="form-control mb-2" required>
+    <form method="post" class="card p-4 mt-3">
 
-        <label>Contenu</label>
-        <textarea name="content" class="form-control mb-2" rows="6"></textarea>
+        <div class="mb-3">
+            <label class="form-label">Titre</label>
+            <input type="text" name="title" class="form-control" required>
+        </div>
 
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="published" name="published" checked>
-            <label class="form-check-label" for="published">Publier immédiatement</label>
+        <div class="mb-3">
+            <label class="form-label">Contenu</label>
+            <textarea name="content" class="form-control" rows="5"></textarea>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Département</label>
+            <select name="department_id" class="form-control">
+                <option value="">🌍 Tous les départements</option>
+                <?php foreach ($departments as $d): ?>
+                    <option value="<?= $d['id']; ?>">
+                        <?= htmlspecialchars($d['nom']); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="published" id="published" checked>
+            <label class="form-check-label" for="published">
+                Publier et notifier par email
+            </label>
         </div>
 
         <button class="btn btn-success w-100">Publier</button>
     </form>
 
-    <a href="index.php" class="btn btn-link mt-3">← Retour aux annonces</a>
+    <a href="index.php" class="btn btn-link mt-3">← Retour</a>
 </div>
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

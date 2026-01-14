@@ -6,8 +6,7 @@ return [
     'host' => 'smtp.gmail.com',
     'port' => 587,
     'username' => 'sow.mamadou23@ugb.edu.sn',
-    'password' => 'hysp gcxa ojoy eihu
-',
+    'password' => 'hysp gcxa ojoy eihu',
     'secure' => 'tls', // 'tls' or 'ssl' or ''
     'auth' => true,
     // Adresse d'envoi par défaut

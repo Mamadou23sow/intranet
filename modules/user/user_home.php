@@ -9,6 +9,33 @@ include __DIR__ . '/../../includes/header.php';
 $user = $_SESSION['user'];
 ?>
 
+<?php
+// 📄 Documents ajoutés cette semaine
+$docsStmt = $pdo->query("
+    SELECT COUNT(*) 
+    FROM documents 
+    WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+");
+$nbDocs = $docsStmt->fetchColumn();
+
+// 🎫 Tickets en attente
+$ticketsStmt = $pdo->query("
+    SELECT COUNT(*) 
+    FROM tickets 
+    WHERE statut = 'en attente'
+");
+$nbTickets = $ticketsStmt->fetchColumn();
+
+// 📢 Annonces publiées aujourd'hui
+$annStmt = $pdo->query("
+    SELECT COUNT(*) 
+    FROM announcements 
+    WHERE published = 1
+      AND DATE(created_at) = CURDATE()
+");
+$nbAnnonces = $annStmt->fetchColumn();
+?>
+
 <h2 class="mb-3"> Bienvenue, <?php echo htmlspecialchars($user['nom']); ?></h2>
 <p class="text-muted mb-4">Voici votre espace personnel Intranet.</p>
 
@@ -84,10 +111,20 @@ $user = $_SESSION['user'];
 
 <div class="card p-3 shadow-sm">
     <ul class="mb-0">
-        <li>3 nouveaux documents ajoutés cette semaine</li>
-        <li>1 ticket IT en attente de traitement</li>
-        <li>2 annonces publiées aujourd'hui</li>
+        <li>
+            <?= $nbDocs ?> nouveau<?= $nbDocs > 1 ? 'x' : '' ?> document<?= $nbDocs > 1 ? 's' : '' ?>
+            ajouté<?= $nbDocs > 1 ? 's' : '' ?> cette semaine
+        </li>
+
+        <li>
+            <?= $nbTickets ?> ticket<?= $nbTickets > 1 ? 's' : '' ?> IT en attente de traitement
+        </li>
+
+        <li>
+            <?= $nbAnnonces ?> annonce<?= $nbAnnonces > 1 ? 's' : '' ?> publiée<?= $nbAnnonces > 1 ? 's' : '' ?> aujourd'hui
+        </li>
     </ul>
 </div>
+
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

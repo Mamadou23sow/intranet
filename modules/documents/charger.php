@@ -6,12 +6,19 @@ require_admin();
 $errors = [];
 
 /* =========================
+   RÉCUPÉRATION DES DÉPARTEMENTS
+   ========================= */
+$departments = $pdo->query("SELECT id, nom FROM departments ORDER BY nom")
+                   ->fetchAll(PDO::FETCH_ASSOC);
+
+/* =========================
    TRAITEMENT DU FORMULAIRE
    ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $titre = isset($_POST['titre']) ? trim($_POST['titre']) : '';
     $categorie = isset($_POST['categorie']) ? trim($_POST['categorie']) : '';
+    $department_id = isset($_POST['department_id']) ? (int)$_POST['department_id'] : 0;
 
     if ($titre === '') {
         $errors[] = "Le titre est requis.";
@@ -42,27 +49,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mkdir($uploadDir, 0755, true);
             }
 
-            // Compatible PHP ancien (pas random_bytes)
+            // Compatible PHP ancien
             $storedName = time() . '_' . uniqid() . '.' . $ext;
 
             if (move_uploaded_file($file['tmp_name'], $uploadDir . $storedName)) {
 
                 $stmt = $pdo->prepare("
-                    INSERT INTO documents (titre, categorie, fichier, taille, uploaded_by, created_at)
-                    VALUES (?, ?, ?, ?, ?, NOW())
+                    INSERT INTO documents 
+                    (titre, fichier, categorie, taille, uploaded_by, created_at, department_id)
+                    VALUES (?, ?, ?, ?, ?, NOW(), ?)
                 ");
 
                 $stmt->execute([
                     $titre,
-                    $categorie,
                     $storedName,
+                    $categorie,
                     $file['size'],
-                    $_SESSION['user']['id']
+                    $_SESSION['user']['id'],
+                    $department_id
                 ]);
 
-                // ✅ REDIRECTION AVANT TOUT HTML
                 header('Location: index.php?uploaded=1');
                 exit;
+
             } else {
                 $errors[] = "Impossible d'enregistrer le fichier.";
             }
@@ -71,9 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /* =========================
-   AFFICHAGE HTML (APRÈS)
+   AFFICHAGE HTML
    ========================= */
-
 $page_title = "Ajouter un document";
 include __DIR__ . '/../../includes/header.php';
 ?>
@@ -84,13 +92,14 @@ include __DIR__ . '/../../includes/header.php';
     <div class="alert alert-danger">
         <ul>
             <?php foreach ($errors as $e): ?>
-                <li><?= htmlspecialchars($e); ?></li>
+                <li><?php echo htmlspecialchars($e); ?></li>
             <?php endforeach; ?>
         </ul>
     </div>
 <?php endif; ?>
 
-<form method="post" enctype="multipart/form-data">
+<form method="post" enctype="multipart/form-data" class="card p-3">
+
     <div class="mb-3">
         <label class="form-label">Titre</label>
         <input type="text" name="titre" class="form-control" required>
@@ -99,6 +108,18 @@ include __DIR__ . '/../../includes/header.php';
     <div class="mb-3">
         <label class="form-label">Catégorie</label>
         <input type="text" name="categorie" class="form-control">
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Département</label>
+        <select name="department_id" class="form-control" required>
+            <option value="0">🌍 Tous les départements</option>
+            <?php foreach ($departments as $d): ?>
+                <option value="<?php echo $d['id']; ?>">
+                    <?php echo htmlspecialchars($d['nom']); ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
     </div>
 
     <div class="mb-3">

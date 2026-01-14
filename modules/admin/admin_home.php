@@ -11,6 +11,7 @@ if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
 
 include __DIR__ . '/../../includes/header.php';
 
+
 /* --- STATISTIQUES --- */
 
 // Utilisateurs

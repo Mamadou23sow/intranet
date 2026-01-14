@@ -3,16 +3,10 @@ require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_login();
 
-$user = $_SESSION['user'];
-
 $page_title = "Mon profil";
 include __DIR__ . '/../../includes/header.php';
 
-$avatar = $user['avatar']
-    ? "../../uploads/avatars/" . $user['avatar']
-    : "../../assets/avatar-default.png";
-
-// Récupérer le département de l'utilisateur
+// Récupérer l'utilisateur + département
 $stmt = $pdo->prepare("
     SELECT u.*, d.nom AS department
     FROM users u
@@ -20,8 +14,12 @@ $stmt = $pdo->prepare("
     WHERE u.id = ?
 ");
 $stmt->execute([$_SESSION['user']['id']]);
-$user = $stmt->fetch();
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
 
+// Chemin AVATAR (IMPORTANT : chemin web absolu)
+$avatar = !empty($user['avatar'])
+    ? "/intranet/uploads/avatars/" . $user['avatar']
+    : "/intranet/assets/avatar-default.png";
 ?>
 
 <div class="container mt-4">
@@ -31,9 +29,10 @@ $user = $stmt->fetch();
 
         <!-- PHOTO -->
         <div class="col-md-4 text-center">
-            <img src="<?= htmlspecialchars($avatar); ?>" class="img-thumbnail mb-3"
+            <img src="<?= htmlspecialchars($avatar); ?>"
+                 class="img-thumbnail mb-3"
                  style="width:180px;height:180px;object-fit:cover;border-radius:50%;">
-            
+
             <form action="update_photo.php" method="post" enctype="multipart/form-data">
                 <input type="file" name="avatar" class="form-control mb-2" required>
                 <button class="btn btn-outline-success btn-sm">Changer la photo</button>
@@ -65,11 +64,7 @@ $user = $stmt->fetch();
                 🔒 Modifier le mot de passe
             </a>
         </div>
-        
-
-
     </div>
 </div>
-
 
 <?php include __DIR__ . '/../../includes/footer.php'; ?>

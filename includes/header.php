@@ -5,19 +5,15 @@ $baseUrl = "/intranet";
 if (!isset($page_title)) {
     $page_title = "Intranet";
 }
-
 ?>
-
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= htmlspecialchars($page_title); ?></title>
 
-    <title><?php echo htmlspecialchars($page_title); ?></title>
-
-    <link rel="stylesheet" href="<?php echo $baseUrl; ?>/assets/css/bootstrap.min.css">
+    <link rel="stylesheet" href="<?= $baseUrl; ?>/assets/css/bootstrap.min.css">
 
     <style>
         body {
@@ -25,7 +21,7 @@ if (!isset($page_title)) {
             background:#f4f7fa;
         }
 
-        /* ======= TOPBAR ======= */
+        /* ===== TOPBAR ===== */
         .topbar {
             background-color: #0F7D18;
             padding: 10px 25px;
@@ -43,7 +39,6 @@ if (!isset($page_title)) {
         .menu-btn {
             font-size: 28px;
             cursor: pointer;
-            color: white;
         }
 
         .brand-container {
@@ -56,7 +51,7 @@ if (!isset($page_title)) {
             height: 36px;
         }
 
-        /* ======= MENU LATERAL GAUCHE (SLIDE-IN) ======= */
+        /* ===== MENU LATERAL ===== */
         .side-menu {
             position: fixed;
             top: 0;
@@ -94,92 +89,144 @@ if (!isset($page_title)) {
             font-size: 14px;
             color: #0F7D18;
         }
+
+        /* ===== OVERLAY ===== */
+        .menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.4);
+            z-index: 1100;
+            display: none;
+        }
+
+        .menu-overlay.show {
+            display: block;
+        }
     </style>
 
     <script>
+        function openMenu() {
+            document.getElementById('sideMenu').classList.add('open');
+            document.getElementById('menuOverlay').classList.add('show');
+        }
+
+        function closeMenu() {
+            document.getElementById('sideMenu').classList.remove('open');
+            document.getElementById('menuOverlay').classList.remove('show');
+        }
+
         function toggleSideMenu() {
-            const menu = document.getElementById("sideMenu");
-            menu.classList.toggle("open");
+            const menu = document.getElementById('sideMenu');
+            menu.classList.contains('open') ? closeMenu() : openMenu();
         }
     </script>
 </head>
 
 <body>
 
-<!-- ======= TOPBAR ======= -->
+<!-- OVERLAY -->
+<div id="menuOverlay" class="menu-overlay" onclick="closeMenu()"></div>
+
+<!-- TOPBAR -->
 <div class="topbar">
-    <!-- Bouton menu gauche -->
     <span class="menu-btn" onclick="toggleSideMenu()">☰</span>
 
-    <!-- Logo + Nom -->
     <div class="brand-container">
-        <img src="<?php echo $baseUrl; ?>/assets/img/a4.png" alt="Logo Assemblée">
+        <img src="<?= $baseUrl; ?>/assets/img/a4.png">
         <h4 style="margin:0;">Assemblée Nationale</h4>
     </div>
+   <div style="display: flex; gap: 10px; align-items: center;">
 
-    <!-- Logout button (right side) -->
-    <div style="display: flex; gap: 10px; align-items: center;">
+    <?php if (!empty($_SESSION['user']) && $_SESSION['user']['role'] === 'user'): ?>
+        <a href="<?php echo $baseUrl; ?>/pages/contact.php"
+           class="btn btn-outline-light btn-sm">
+            📧 Contactez-nous
+        </a>
+    <?php endif; ?>
+    <?php
+    $unreadMessages = 0;
 
-        <a href="<?php echo $baseUrl; ?>/about.php" class="btn btn-outline-light btn-sm">ℹ️ À propos</a>
-        <a href="<?php echo $baseUrl; ?>/contact.php" class="btn btn-outline-light btn-sm">📧 Contactez-nous</a>
-        <?php if (!empty($_SESSION['user'])): ?>
-             <a href="<?php echo $baseUrl; ?>/modules/profiles/index.php" class="btn btn-outline-light btn-sm">👤 Mon profil</a>
-             <a href="<?php echo $baseUrl; ?>/modules/auth/logout.php" class="btn btn-outline-light btn-sm">🚪 Déconnexion</a>
-
-        <?php else: ?>
-            <a href="<?php echo $baseUrl; ?>/modules/auth/login.php" class="btn btn-outline-light btn-sm">🔐 Connexion</a>
-        <?php endif; ?>
-    </div>
-</div>
-
-
-<!-- ======= MENU LATERAL GAUCHE ======= -->
-<div id="sideMenu" class="side-menu">
+    if (!empty($_SESSION['user']) && $_SESSION['user']['role'] === 'admin') {
+       $stmt = $pdo->query("SELECT COUNT(*) FROM contact_messages WHERE is_read = 0");
+       $unreadMessages = (int)$stmt->fetchColumn();
+   }
+   ?>
+    <?php if (!empty($_SESSION['user']) && $_SESSION['user']['role'] === 'admin'): ?>
+        <a href="<?php echo $baseUrl; ?>/modules/admin/message/index.php"
+           class="btn btn-outline-light btn-sm" >
+                📩 Messages reçus
+            <?php if ($unreadMessages > 0): ?>
+               <span class="badge bg-danger ms-2">
+               <?php echo $unreadMessages; ?>
+               </span>
+           <?php endif; ?>
+        </a>
+    <?php endif; ?>
+    
 
     <?php if (!empty($_SESSION['user'])): ?>
-
-        <div class="menu-title">Navigation</div>
-        <a href="<?php echo $baseUrl; ?>/index.php">🏠 Accueil</a>
-
-        <?php if ($_SESSION['user']['role'] == 'admin'): ?>
-            <div class="menu-title">Administration</div>
-            <a href="<?php echo $baseUrl; ?>/modules/admin/admin_home.php">📊 Tableau de bord</a>
-            <a href="<?php echo $baseUrl; ?>/modules/admin/add_user.php">➕ Ajouter utilisateur</a>
-            <a href="<?php echo $baseUrl; ?>/modules/admin/list_user.php">📋 Liste utilisateurs</a>
-            <a href="<?php echo $baseUrl; ?>/modules/departments/index.php">🏢 Départements</a>
-
-        <?php endif; ?>
-
-        <div class="menu-title">Modules</div>
-         <a href="<?php echo $baseUrl; ?>/modules/documents/index.php">📁 Documents</a>
-         <a href="<?php echo $baseUrl; ?>/modules/agenda/index.php">🗓️ Agenda</a>
-         <a href="<?php echo $baseUrl; ?>/modules/announcements/index.php">📢 Annonces</a>
-
-
-        <?php if ($_SESSION['user']['role'] === 'user'): ?>
-            <a href="<?php echo $baseUrl; ?>/modules/tickets/index.php">🎫Tickets</a>
-        <?php endif; ?>
-
-        <?php if ($_SESSION['user']['role'] === 'admin'): ?>
-            <a href="<?php echo $baseUrl; ?>/modules/tickets/admin_ticket.php">🎫Tickets</a>
-         <?php endif; ?>
-        <a href="<?php echo $baseUrl; ?>/modules/workflows/index.php">🔄 Workflows</a>
-
-        <div class="menu-title">Informations</div>
-        <a href="<?php echo $baseUrl; ?>/about.php">ℹ️ À propos</a>
-        <a href="<?php echo $baseUrl; ?>/contact.php">📧 Contactez-nous</a>
-
-        <a href="<?php echo $baseUrl; ?>/modules/auth/logout.php" style="color:red;">🚪 Déconnexion</a>
-
+        <a href="<?php echo $baseUrl; ?>/modules/profiles/index.php"
+           class="btn btn-outline-light btn-sm">
+            👤 Mon profil
+        </a>
+        <a href="<?php echo $baseUrl; ?>/modules/auth/logout.php"
+           class="btn btn-outline-light btn-sm">
+            🚪 Déconnexion
+        </a>
     <?php else: ?>
-        <div class="menu-title">Navigation</div>
-        <a href="<?php echo $baseUrl; ?>/about.php">ℹ️ À propos</a>
-        <a href="<?php echo $baseUrl; ?>/contact.php">📧 Contactez-nous</a>
-        <a href="<?php echo $baseUrl; ?>/modules/auth/login.php">🔐 Connexion</a>
+        <a href="<?= $baseUrl; ?>/about.php" class="btn btn-outline-light btn-sm">ℹ️ À propos</a>
+        <a href="<?= $baseUrl; ?>/pages/contact.php" class="btn btn-outline-light btn-sm">📧 Contact</a>
+        <a href="<?php echo $baseUrl; ?>/modules/auth/login.php"class="btn btn-outline-light btn-sm"> 🔐 Connexion</a>
+        
+
+
     <?php endif; ?>
 
 </div>
 
+</div>
+
+<!-- MENU LATERAL -->
+<div id="sideMenu" class="side-menu">
+
+<?php if (!empty($_SESSION['user'])): ?>
+
+    <div class="menu-title">Navigation</div>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/user/user_home.php">🏠 Accueil</a>
+
+    <?php if ($_SESSION['user']['role'] === 'admin'): ?>
+        <div class="menu-title">Administration</div>
+        <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/admin/admin_home.php">📊 Dashboard</a>
+        <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/admin/list_user.php">📋 Utilisateurs</a>
+        <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/departments/index.php">🏢 Départements</a>
+        <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/admin/message/index.php" class="nav-link">
+    📩 Messages
+    <?php if ($unreadMessages > 0): ?>
+        <span class="badge bg-danger ms-2">
+            <?php echo $unreadMessages; ?>
+        </span>
+    <?php endif; ?>
+    </a>
+
+    <?php endif; ?>
+
+    <div class="menu-title">Modules</div>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/documents/index.php">📁 Documents</a>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/agenda/index.php">🗓️ Agenda</a>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/announcements/index.php">📢 Annonces</a>
+
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/auth/logout.php" style="color:red;">🚪 Déconnexion</a>
+
+<?php else: ?>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/about.php">ℹ️ À propos</a>
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/pages/contact.php">📧 Contact</a>   
+    <a onclick="closeMenu()" href="<?= $baseUrl; ?>/modules/auth/login.php">🔐 Connexion</a>
+     
+<?php endif; ?>
+
+</div>
 
 <div class="container mt-4">
-    

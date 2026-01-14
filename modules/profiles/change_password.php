@@ -3,63 +3,37 @@ require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_login();
 
-$message = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    $old     = isset($_POST['old_password']) ? $_POST['old_password'] : '';
-    $new     = isset($_POST['new_password']) ? $_POST['new_password'] : '';
-    $confirm = isset($_POST['confirm_password']) ? $_POST['confirm_password'] : '';
-
-    if ($new !== $confirm) {
-        $message = "Les mots de passe ne correspondent pas.";
-    } else {
-
-        $stmt = $pdo->prepare("SELECT password FROM users WHERE id = ?");
-        $stmt->execute([$_SESSION['user']['id']]);
-        $hash = $stmt->fetchColumn();
-
-        if (!$hash || !password_verify($old, $hash)) {
-            $message = "Ancien mot de passe incorrect.";
-        } else {
-
-            $newHash = password_hash($new, PASSWORD_DEFAULT);
-
-            $u = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
-            $u->execute([$newHash, $_SESSION['user']['id']]);
-
-            $message = "Mot de passe mis à jour avec succès.";
-        }
-    }
+if (!isset($_FILES['avatar']) || $_FILES['avatar']['error'] !== UPLOAD_ERR_OK) {
+    header('Location: index.php?error=file');
+    exit;
 }
 
-$page_title = "Changer le mot de passe";
-include __DIR__ . '/../../includes/header.php';
-?>
+$allowed = ['jpg','jpeg','png'];
+$ext = strtolower(pathinfo($_FILES['avatar']['name'], PATHINFO_EXTENSION));
 
-<div class="container mt-4">
-    <h3>🔒 Changer le mot de passe</h3>
+if (!in_array($ext, $allowed)) {
+    header('Location: index.php?error=type');
+    exit;
+}
 
-    <?php if (!empty($message)): ?>
-        <div class="alert alert-info">
-            <?php echo htmlspecialchars($message); ?>
-        </div>
-    <?php endif; ?>
+$uploadDir = __DIR__ . '/../../uploads/avatars/';
+if (!is_dir($uploadDir)) {
+    mkdir($uploadDir, 0755, true);
+}
 
-    <form method="post" class="card p-3 mt-3">
-        <input type="password" name="old_password" class="form-control mb-2"
-               placeholder="Ancien mot de passe" required>
+$filename = time() . '_' . uniqid() . '.' . $ext;
 
-        <input type="password" name="new_password" class="form-control mb-2"
-               placeholder="Nouveau mot de passe" required>
+if (!move_uploaded_file($_FILES['avatar']['tmp_name'], $uploadDir . $filename)) {
+    header('Location: index.php?error=upload');
+    exit;
+}
 
-        <input type="password" name="confirm_password" class="form-control mb-2"
-               placeholder="Confirmer le mot de passe" required>
+// Mise à jour DB
+$stmt = $pdo->prepare("UPDATE users SET avatar=? WHERE id=?");
+$stmt->execute([$filename, $_SESSION['user']['id']]);
 
-        <button class="btn btn-success">Enregistrer</button>
-    </form>
+// Mise à jour session
+$_SESSION['user']['avatar'] = $filename;
 
-    <a href="index.php" class="btn btn-link mt-3">← Retour au profil</a>
-</div>
-
-<?php include __DIR__ . '/../../includes/footer.php'; ?>
+header('Location: index.php?updated=1');
+exit;

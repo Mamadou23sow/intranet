@@ -7,51 +7,52 @@ $page_title = "Ajouter un utilisateur";
 include __DIR__ . '/../../includes/header.php';
 
 $message = "";
-$departments = $pdo->query("SELECT id, nom FROM departments ORDER BY nom")
-                   ->fetchAll(PDO::FETCH_ASSOC);
 
+// Récupération des départements
+$departments = $pdo->query("
+    SELECT id, nom 
+    FROM departments 
+    ORDER BY nom
+")->fetchAll(PDO::FETCH_ASSOC);
 
 if ($_SERVER['REQUEST_METHOD'] === "POST") {
+
     $nom = trim($_POST['nom']);
     $email = trim($_POST['email']);
     $role = $_POST['role'];
     $password = $_POST['password'];
 
-    $department_id = isset($_POST['department_id']) && $_POST['department_id'] !== ''
-    ? intval($_POST['department_id'])
-    : null;
+    $department_id = (!empty($_POST['department_id']))
+        ? (int)$_POST['department_id']
+        : null;
 
-    $stmt = $pdo->prepare("
-    INSERT INTO users (nom, email, password, role, department_id)
-    VALUES (?, ?, ?, ?, ?)
-   ");
-
-    $stmt->execute([
-    $nom,
-    $email,
-    $password,
-    $role,
-    $department_id
-  ]);
-
-
-    // Hash du mot de passe
-    $hash = password_hash($password, PASSWORD_DEFAULT);
-
-    $sql = $pdo->prepare("INSERT INTO users (nom, email, password, role) VALUES (?, ?, ?, ?)");
-    if ($sql->execute([$nom, $email, $hash, $role])) {
-        $message = "<div class='alert alert-success'>Utilisateur ajouté avec succès !</div>";
+    if ($nom === '' || $email === '' || $password === '') {
+        $message = "<div class='alert alert-danger'>Tous les champs obligatoires doivent être remplis.</div>";
     } else {
-        $message = "<div class='alert alert-danger'>Erreur lors de l’ajout.</div>";
+
+        // ✅ HASH DU MOT DE PASSE
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+
+        $stmt = $pdo->prepare("
+            INSERT INTO users (nom, email, password, role, department_id)
+            VALUES (?, ?, ?, ?, ?)
+        ");
+
+        if ($stmt->execute([$nom, $email, $hash, $role, $department_id])) {
+            $message = "<div class='alert alert-success'>Utilisateur ajouté avec succès.</div>";
+        } else {
+            $message = "<div class='alert alert-danger'>Erreur lors de l’ajout de l’utilisateur.</div>";
+        }
     }
-    
 }
 ?>
 
-<h3>Ajouter un utilisateur</h3>
-<?php echo $message; ?>
+<h3>➕ Ajouter un utilisateur</h3>
+
+<?= $message ?>
 
 <form method="POST" class="card p-4 mt-3">
+
     <label>Nom</label>
     <input type="text" name="nom" class="form-control mb-2" required>
 
@@ -66,16 +67,16 @@ if ($_SERVER['REQUEST_METHOD'] === "POST") {
         <option value="user">Utilisateur</option>
         <option value="admin">Administrateur</option>
     </select>
-    <label>Département</label>
-    <select name="department_id" class="form-control mb-2">
-    <option value="">— Aucun —</option>
-    <?php foreach ($departments as $d): ?>
-        <option value="<?php echo $d['id']; ?>">
-            <?php echo htmlspecialchars($d['nom']); ?>
-        </option>
-    <?php endforeach; ?>
-   </select>
 
+    <label>Département</label>
+    <select name="department_id" class="form-control mb-3">
+        <option value="">— Aucun —</option>
+        <?php foreach ($departments as $d): ?>
+            <option value="<?= $d['id']; ?>">
+                <?= htmlspecialchars($d['nom']); ?>
+            </option>
+        <?php endforeach; ?>
+    </select>
 
     <button class="btn btn-success w-100">Ajouter</button>
 </form>
